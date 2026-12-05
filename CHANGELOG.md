@@ -5,6 +5,8 @@ follows Keep a Changelog and the project follows Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Fixed
 
 - Inline custom properties keep a `;` inside their value (data URI, quoted
