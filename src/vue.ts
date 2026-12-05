@@ -9,7 +9,7 @@ export const followtheme: Plugin<[Options?]> = {
     const unmount = app.unmount;
     app.unmount = () => {
       stop();
-      unmount();
+      unmount.call(app);
     };
   },
 };

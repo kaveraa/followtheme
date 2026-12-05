@@ -47,4 +47,17 @@ describe('plugin', () => {
     w.unmount();
     expect(root.hasAttribute('data-theme')).toBe(false);
   });
+
+  it('passes its options to start', async () => {
+    const App = defineComponent({
+      render: () => h('section', { 'data-brand': 'acme' }, [h('button', { id: 'b' }, 'open')]),
+    });
+    const w = mount(App, { attachTo: document.body, global: { plugins: [[followtheme, { attributes: ['data-brand'] }]] } });
+    document.getElementById('b')!.focus();
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    await tick();
+    expect(root.getAttribute('data-brand')).toBe('acme');
+    w.unmount();
+  });
 });

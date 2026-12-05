@@ -33,25 +33,25 @@ export function configure(options: Options): void {
   current = { ...current, ...options };
 }
 
-export function resolve(options?: Options): Resolved {
+function resolve(options?: Options): Resolved {
   if (!options) return current;
   validate(options);
   return { ...current, ...options };
 }
 
-export function matchingClasses(el: Element, o: Resolved): string[] {
-  return [...el.classList].filter((c) => o.classes.some((m) => (typeof m === 'string' ? m === c : m.test(c))));
+function matchingClasses(el: Element, o: Resolved): string[] {
+  return [...el.classList].filter((c) => o.classes.some((m) => (typeof m === 'string' ? m === c : c.search(m) >= 0)));
 }
 
-export function inlineVars(el: Element): [string, string][] {
-  const style = el.getAttribute('style');
+function inlineVars(el: Element): [string, string][] {
+  const style = (el as HTMLElement).style;
   if (!style) return [];
-  return style.split(';').flatMap((decl): [string, string][] => {
-    const i = decl.indexOf(':');
-    if (i < 0) return [];
-    const name = decl.slice(0, i).trim();
-    return name.startsWith('--') ? [[name, decl.slice(i + 1).trim()]] : [];
-  });
+  const out: [string, string][] = [];
+  for (let i = 0; i < style.length; i++) {
+    const n = style.item(i);
+    if (n.startsWith('--')) out.push([n, style.getPropertyValue(n).trim()]);
+  }
+  return out;
 }
 
 const isRoot = (el: Element) => el === document.documentElement || el === document.body;
@@ -61,82 +61,95 @@ function isScope(el: Element, o: Resolved): boolean {
   return o.attributes.some((a) => el.hasAttribute(a)) || matchingClasses(el, o).length > 0 || (o.inlineVars && inlineVars(el).length > 0);
 }
 
+function scopesOf(el: Element | null, o: Resolved): Element[] {
+  const out: Element[] = [];
+  for (let n = el; n && !isRoot(n); n = n.parentElement) if (isScope(n, o)) out.push(n);
+  return out;
+}
+
 export function scopeOf(el: Element | null, options?: Options): Element | null {
   if (!hasDocument() || !el) return null;
-  const o = resolve(options);
-  for (let n: Element | null = el; n && !isRoot(n); n = n.parentElement) if (isScope(n, o)) return n;
-  return null;
+  return scopesOf(el, resolve(options))[0] ?? null;
 }
 
-export const MARK = 'data-followtheme';
+const MARK = 'data-followtheme';
 
-type Mirror = { scope: Element; attrs: string[]; classes: string[]; vars: string[]; observer: MutationObserver | null };
+type Kind = 'attrs' | 'classes' | 'vars';
+type Wanted = Record<Kind, Map<string, string>>;
+type Slot = { get(k: string): string | null; set(k: string, v: string): void; del(k: string): void };
+type Mirror = { scopes: Element[]; owned: Record<Kind, string[]>; observer: MutationObserver | null };
 const mirrors = new WeakMap<Element, Mirror>();
 const noop = () => {};
+const none = (): Wanted => ({ attrs: new Map(), classes: new Map(), vars: new Map() });
 
-function clear(root: Element, m: Mirror): void {
-  for (const a of m.attrs) root.removeAttribute(a);
-  for (const c of m.classes) root.classList.remove(c);
-  for (const v of m.vars) (root as HTMLElement).style?.removeProperty(v);
-  m.attrs = [];
-  m.classes = [];
-  m.vars = [];
+// nearest scope last, so it wins
+function wanted(scopes: Element[], o: Resolved): Wanted {
+  const w = none();
+  for (const s of [...scopes].reverse()) {
+    for (const a of o.attributes) {
+      const v = s.getAttribute(a);
+      if (v !== null) w.attrs.set(a, v);
+    }
+    for (const c of matchingClasses(s, o)) w.classes.set(c, c);
+    if (o.inlineVars) for (const [n, v] of inlineVars(s)) w.vars.set(n, v);
+  }
+  return w;
 }
 
-function write(root: Element, m: Mirror, o: Resolved): void {
-  clear(root, m);
-  for (const a of o.attributes) {
-    const v = m.scope.getAttribute(a);
-    if (v !== null && !root.hasAttribute(a)) {
-      root.setAttribute(a, v);
-      m.attrs.push(a);
-    }
-  }
-  for (const c of matchingClasses(m.scope, o)) {
-    if (!root.classList.contains(c)) {
-      root.classList.add(c);
-      m.classes.push(c);
-    }
-  }
-  if (o.inlineVars) {
-    const style = (root as HTMLElement).style;
-    for (const [n, v] of inlineVars(m.scope)) {
-      if (style && !style.getPropertyValue(n)) {
-        style.setProperty(n, v);
-        m.vars.push(n);
+function slots(root: Element): Record<Kind, Slot> {
+  const style = (root as HTMLElement).style;
+  return {
+    attrs: { get: (k) => root.getAttribute(k), set: (k, v) => root.setAttribute(k, v), del: (k) => root.removeAttribute(k) },
+    classes: { get: (k) => (root.classList.contains(k) ? k : null), set: (k) => root.classList.add(k), del: (k) => root.classList.remove(k) },
+    vars: { get: (k) => style?.getPropertyValue(k).trim() || null, set: (k, v) => style?.setProperty(k, v), del: (k) => style?.removeProperty(k) },
+  };
+}
+
+// Writes only what differs, so mutations on the root do not loop, and takes
+// nothing the root carried on its own.
+function sync(root: Element, m: Mirror, w: Wanted): void {
+  const s = slots(root);
+  for (const k of ['attrs', 'classes', 'vars'] as const) {
+    for (const key of m.owned[k]) if (!w[k].has(key)) s[k].del(key);
+    const owned = m.owned[k].filter((key) => w[k].has(key));
+    for (const [key, v] of w[k]) {
+      if (!owned.includes(key)) {
+        if (s[k].get(key) !== null) continue;
+        owned.push(key);
       }
+      if (s[k].get(key) !== v) s[k].set(key, v);
     }
+    m.owned[k] = owned;
   }
-  root.setAttribute(MARK, '');
 }
 
-export function release(root: Element): void {
+function release(root: Element): void {
   const m = mirrors.get(root);
   if (!m) return;
   m.observer?.disconnect();
-  clear(root, m);
+  sync(root, m, none());
   root.removeAttribute(MARK);
   mirrors.delete(root);
 }
-
-export const hasMirror = (root: Element): boolean => mirrors.has(root);
 
 export function apply(root: Element, origin: Element | null, options?: Options): () => void {
   if (!hasDocument()) return noop;
   const o = resolve(options);
   release(root);
-  const scope = scopeOf(origin, o);
-  if (!scope || scopeOf(root.parentElement, o)) return noop;
-  const m: Mirror = { scope, attrs: [], classes: [], vars: [], observer: null };
-  write(root, m, o);
+  const scopes = scopesOf(origin, o);
+  if (!scopes.length || scopeOf(root.parentElement, o)) return noop;
+  const m: Mirror = { scopes, owned: { attrs: [], classes: [], vars: [] }, observer: null };
+  sync(root, m, wanted(scopes, o));
+  root.setAttribute(MARK, '');
   m.observer = new MutationObserver(() => {
     try {
-      write(root, m, o);
+      sync(root, m, wanted(scopes, o));
     } catch {
       // one root failing must not stop the others
     }
   });
-  m.observer.observe(scope, { attributes: true, attributeFilter: [...o.attributes, 'class', 'style'] });
+  // the root too: a framework rewriting its class or style wipes the mirror
+  for (const el of [...scopes, root]) m.observer.observe(el, { attributes: true, attributeFilter: [...o.attributes, 'class', 'style'] });
   mirrors.set(root, m);
   return () => release(root);
 }
@@ -175,7 +188,7 @@ function begin(o: Resolved): () => void {
         } catch {
           // keep going for the other roots
         }
-        if (hasMirror(n)) roots.add(n);
+        if (mirrors.has(n)) roots.add(n);
       }
       for (const n of r.removedNodes) if (n instanceof Element && roots.delete(n)) release(n);
     }

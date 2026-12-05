@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   pull_request:
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -19,3 +21,17 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm ci && npm run build
+        working-directory: demo
+  peers-min:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm i --no-save react@18 react-dom@18 @types/react@18 @types/react-dom@18 vue@3.3 @vue/server-renderer@3.3 @vue/test-utils@2.4.6
+      - run: npm run typecheck
+      - run: npm test

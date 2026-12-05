@@ -26,6 +26,19 @@ describe('start', () => {
     expect(root.getAttribute('data-theme')).toBe('ocean');
   });
 
+  it('watches the given root instead of body', async () => {
+    html('<section data-theme="ocean"><button id="b">open</button></section><div id="host"></div>');
+    const host = document.getElementById('host')!;
+    stop = start({ root: host });
+    document.getElementById('b')!.focus();
+    const inHost = document.createElement('div');
+    host.appendChild(inHost);
+    const inBody = portal();
+    await tick();
+    expect(inHost.getAttribute('data-theme')).toBe('ocean');
+    expect(inBody.hasAttribute('data-theme')).toBe(false);
+  });
+
   it('uses the focused element as origin', async () => {
     html('<section data-theme="ocean"><button id="b">open</button></section>');
     stop = start();

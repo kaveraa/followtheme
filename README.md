@@ -122,6 +122,10 @@ may `start` on one page (a React provider and a Vue plugin, for example):
 the watcher is shared and torn down when the last one stops. `apply` keeps
 its root in sync until you call the function it returns.
 
+Options are read once, by the first `start`: a later `configure()`, or the
+options of a second caller, do not change a running watcher. Call `start`
+once `document.body` exists.
+
 ## When the automatic path is not enough
 
 The heuristic takes the last `pointerdown`, `keydown` or `focusin` target
@@ -141,9 +145,9 @@ the library a container from the hook or the composable.
 
 ## What is mirrored, and the limit
 
-From the nearest scope of the origin: every configured attribute with its
-value, every class matching the configured patterns, every custom property
-set inline on the scope. Nothing the root already carried is overwritten,
+From every scope around the origin, the nearest one winning: every
+configured attribute with its value, every class matching the configured
+patterns, every custom property set inline on the scope. Nothing the root already carried is overwritten,
 and only what followtheme added is removed.
 
 Rules bound to arbitrary selectors are not followed: `.sidebar .card { --x:

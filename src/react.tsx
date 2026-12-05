@@ -12,15 +12,11 @@ export function FollowTheme({ children, ...options }: Options & { children?: Rea
 export function useFollowTheme<T extends Element>(ref: RefObject<T | null>) {
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const el = useRef<HTMLElement | null>(null);
-  const getContainer = () => {
-    if (!el.current) {
-      el.current = document.createElement('div');
-      document.body.appendChild(el.current);
-    }
-    return el.current;
-  };
+  // created detached: only the effect puts it in body, so a discarded render leaves nothing behind
+  const getContainer = () => (el.current ??= document.createElement('div'));
   useEffect(() => {
     const c = getContainer();
+    document.body.appendChild(c);
     const release = apply(c, ref.current);
     setContainer(c);
     return () => {
