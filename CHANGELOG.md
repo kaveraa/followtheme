@@ -5,7 +5,28 @@ follows Keep a Changelog and the project follows Semantic Versioning.
 
 ## [Unreleased]
 
+### Fixed
+
+- Inline custom properties keep a `;` inside their value (data URI, quoted
+  string).
+- The theme comes back when a framework rewrites the portal root's `class` or
+  `style`.
+- Nested scopes are all mirrored, the nearest one winning.
+- Only what changed is written, so an animated scope no longer rewrites every
+  overlay on each frame.
+- React `getContainer()` no longer leaves a stray `div` in `body` after a
+  discarded render or an unmount.
+- A global or sticky RegExp in `classes` matches on every call.
+
+### Removed
+
+- `resolve`, `matchingClasses`, `inlineVars`, `MARK`, `release` and
+  `hasMirror` are no longer exported. They were undocumented internals.
+
 ### Changed
+
+- The Node version requirement moved from `engines` to `devEngines`, so
+  installing the package no longer checks it.
 
 - Development tools updated (vite, vitest, happy-dom, tsdown). `glob` and
   `minimatch`, used by `@vue/test-utils`, are forced to a fixed version to
