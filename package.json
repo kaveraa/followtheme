@@ -12,7 +12,8 @@
   "exports": {
     ".": { "types": "./dist/core.d.mts", "default": "./dist/core.mjs" },
     "./react": { "types": "./dist/react.d.mts", "default": "./dist/react.mjs" },
-    "./vue": { "types": "./dist/vue.d.mts", "default": "./dist/vue.mjs" }
+    "./vue": { "types": "./dist/vue.d.mts", "default": "./dist/vue.mjs" },
+    "./package.json": "./package.json"
   },
   "scripts": {
     "build": "tsdown",
@@ -35,6 +36,7 @@
     "vitest": "^5.0.3",
     "vue": "^3.5.43"
   },
-  "engines": { "node": ">=22" },
-  "overrides": { "glob": "^14.0.3", "minimatch": "^11.0.4" }
+  "overrides": { "glob": "^14.0.3", "minimatch": "^11.0.4" },
+  "publishConfig": { "access": "public" },
+  "devEngines": { "runtime": { "name": "node", "version": ">=22" } }
 }
