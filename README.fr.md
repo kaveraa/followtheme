@@ -125,6 +125,11 @@ Vue, par exemple) : la surveillance est partagée et démontée quand le
 dernier s'arrête. `apply` maintient sa racine à jour jusqu'à l'appel de la
 fonction qu'il renvoie.
 
+Les options sont lues une seule fois, par le premier `start` : un
+`configure()` ultérieur, ou les options d'un second appelant, ne changent
+pas une surveillance en cours. Appelez `start` une fois `document.body`
+présent.
+
 ## Quand la voie automatique ne suffit pas
 
 L'heuristique prend pour origine la dernière cible de `pointerdown`,
@@ -145,9 +150,9 @@ conteneur venu du hook ou du composable.
 
 ## Ce qui est recopié, et la limite
 
-Depuis le scope le plus proche de l'origine : chaque attribut configuré avec
-sa valeur, chaque classe correspondant aux motifs configurés, chaque custom
-property posée inline sur le scope. Rien de ce que la racine portait déjà
+Depuis chaque scope autour de l'origine, le plus proche l'emportant :
+chaque attribut configuré avec sa valeur, chaque classe correspondant aux
+motifs configurés, chaque custom property posée inline sur le scope. Rien de ce que la racine portait déjà
 n'est écrasé, et seul ce que followtheme a ajouté est retiré.
 
 Les règles liées à des sélecteurs arbitraires ne sont pas suivies :

@@ -32,6 +32,24 @@ describe('useFollowTheme', () => {
   });
 });
 
+describe('getContainer', () => {
+  it('does not touch body before mount or after unmount', () => {
+    let get = (): HTMLElement => document.body;
+    let firstRender: boolean | undefined;
+    function Probe() {
+      const ref = useRef<HTMLElement>(null);
+      const { getContainer } = useFollowTheme(ref);
+      get = getContainer;
+      firstRender ??= getContainer().isConnected;
+      return null;
+    }
+    const { unmount } = render(<Probe />);
+    expect(firstRender).toBe(false);
+    unmount();
+    expect(get().isConnected).toBe(false);
+  });
+});
+
 describe('FollowTheme', () => {
   it('starts the automatic path for its lifetime', async () => {
     const { unmount } = render(

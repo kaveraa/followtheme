@@ -45,6 +45,12 @@ describe('scopeOf', () => {
     expect(scopeOf(document.getElementById('s'))?.getAttribute('data-brand')).toBe('acme');
   });
 
+  it('matches a global RegExp on every call', () => {
+    html('<div class="theme-a"><span id="s"></span></div>');
+    const s = document.getElementById('s');
+    for (let i = 0; i < 3; i++) expect(scopeOf(s, { classes: [/^theme-/g] })).not.toBeNull();
+  });
+
   it('rejects invalid options with a message naming the option', () => {
     expect(() => configure({ attributes: ['bad name'] })).toThrow(/attributes/);
     expect(() => configure({ classes: [42 as unknown as string] })).toThrow(/classes/);
@@ -124,5 +130,43 @@ describe('apply', () => {
     scope.setAttribute('data-theme', 'gone');
     await tick();
     expect(root.getAttribute('data-theme')).toBe('gone');
+  });
+
+  it('keeps a semicolon inside an inline var value', () => {
+    html(`<section style="--bg: url('data:image/png;base64,AAA')"><button id="b"></button></section><div id="root"></div>`);
+    const root = document.getElementById('root')!;
+    apply(root, document.getElementById('b'));
+    expect(root.style.getPropertyValue('--bg')).toContain('base64,AAA');
+  });
+
+  it('puts the mirror back when the root class is rewritten', async () => {
+    html('<section class="dark"><button id="b"></button></section><div id="root"></div>');
+    const root = document.getElementById('root')!;
+    apply(root, document.getElementById('b'));
+    root.className = 'panel';
+    await tick();
+    expect(root.classList.contains('dark')).toBe(true);
+    expect(root.classList.contains('panel')).toBe(true);
+  });
+
+  it('mirrors every enclosing scope, the nearest one winning', () => {
+    html('<section data-theme="ocean" style="--a: 1; --b: 1"><div class="dark" style="--b: 2"><button id="b"></button></div></section><div id="root"></div>');
+    const root = document.getElementById('root')!;
+    apply(root, document.getElementById('b'));
+    expect(root.getAttribute('data-theme')).toBe('ocean');
+    expect(root.classList.contains('dark')).toBe(true);
+    expect(root.style.getPropertyValue('--a')).toBe('1');
+    expect(root.style.getPropertyValue('--b')).toBe('2');
+  });
+
+  it('leaves the root untouched when an unrelated scope change mirrors the same values', async () => {
+    html('<section data-theme="ocean"><button id="b"></button></section><div id="root"></div>');
+    const root = document.getElementById('root')!;
+    apply(root, document.getElementById('b'));
+    const seen: MutationRecord[] = [];
+    new MutationObserver((r) => seen.push(...r)).observe(root, { attributes: true });
+    document.querySelector('section')!.setAttribute('style', 'transform: translateX(1px)');
+    await tick();
+    expect(seen).toEqual([]);
   });
 });
